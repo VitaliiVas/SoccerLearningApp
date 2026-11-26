@@ -1,7 +1,9 @@
+import logging
+
 from fastapi import FastAPI, Depends, HTTPException
 from sqlalchemy.orm import Session
-from sqlalchemy import select, delete
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import select, delete, text
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from .auth import AUTHORIZED_PARTIES, get_current_user, require_admin
 from .database import get_db
@@ -13,6 +15,8 @@ from .schemas.LessonCompletion import LessonCompletionResponse
 from .schemas.UserProgress import UserProgressResponse
 
 from fastapi.middleware.cors import CORSMiddleware
+
+logger = logging.getLogger(__name__)
 
 app = FastAPI()
 
@@ -36,6 +40,20 @@ def get_me(
 @app.get("/health")
 async def health_check():
     return {"status": "ok"}
+
+@app.get("/ready")
+def readiness_check(db: Session = Depends(get_db)):
+    # Liveness (/health) only says the process is up; readiness also
+    # requires the database to answer, so traffic isn't routed here early.
+    try:
+        db.execute(text("SELECT 1"))
+    except SQLAlchemyError:
+        logger.exception("Readiness check failed: database unreachable")
+        raise HTTPException(
+            status_code=503,
+            detail={"status": "unavailable", "database": "unreachable"},
+        )
+    return {"status": "ready", "database": "ok"}
 
 @app.get("/lessons", response_model=list[LessonResponse])
 def get_lessons(db: Session = Depends(get_db)):
