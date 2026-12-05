@@ -44,7 +44,6 @@ jobs:
 
     env:
       CLERK_JWKS_URL: ${{ vars.CLERK_JWKS_URL }}
-    secrets:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
 
     steps:
