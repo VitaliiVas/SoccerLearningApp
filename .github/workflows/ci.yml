@@ -16,6 +16,9 @@ jobs:
     name: Backend Tests
     runs-on: ubuntu-latest
 
+    env:
+      CLERK_JWKS_URL: ${{ vars.CLERK_JWKS_URL }}
+
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -38,6 +41,9 @@ jobs:
   frontend:
     name: Frontend Checks
     runs-on: ubuntu-latest
+
+    env:
+      CLERK_JWKS_URL: ${{ vars.CLERK_JWKS_URL }}
 
     steps:
       - name: Checkout repository
