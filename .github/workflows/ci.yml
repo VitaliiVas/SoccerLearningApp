@@ -44,7 +44,8 @@ jobs:
 
     env:
       CLERK_JWKS_URL: ${{ vars.CLERK_JWKS_URL }}
-      DATABASE_URL: ${{ vars.DATABASE_URL }}
+    secrets:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
 
     steps:
       - name: Checkout repository
