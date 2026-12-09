@@ -1,13 +1,10 @@
 "use client";
 
 import { useAuth } from "@clerk/nextjs";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { API_URL } from "@/types/lesson";
-
-interface Me {
-  id: number;
-  clerk_id: string;
-}
+import type { Me } from "@/types/admin";
 
 export default function CurrentUser() {
   const { isLoaded, isSignedIn, getToken } = useAuth();
@@ -71,8 +68,18 @@ export default function CurrentUser() {
   }
 
   return (
-    <span className="hidden text-xs text-slate-500 sm:inline" title={me.clerk_id}>
-      {me.clerk_id}
-    </span>
+    <>
+      {me.is_admin && (
+        <Link
+          href="/admin"
+          className="rounded-lg px-3 py-2 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+        >
+          Admin
+        </Link>
+      )}
+      <span className="hidden text-xs text-slate-500 sm:inline" title={me.clerk_id}>
+        {me.clerk_id}
+      </span>
+    </>
   );
 }

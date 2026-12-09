@@ -1,6 +1,14 @@
-import { clerkMiddleware } from "@clerk/nextjs/server";
+import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 
-export default clerkMiddleware();
+const isAdminRoute = createRouteMatcher(["/admin(.*)"]);
+
+// Admin pages need a signed-in user. Whether that user is an admin is decided
+// by the API (ADMIN_CLERK_IDS), which rejects every admin request otherwise.
+export default clerkMiddleware(async (auth, request) => {
+  if (isAdminRoute(request)) {
+    await auth.protect();
+  }
+});
 
 export const config = {
   matcher: [
