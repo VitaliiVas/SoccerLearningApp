@@ -2,16 +2,30 @@ import logging
 
 from fastapi import FastAPI, Depends, HTTPException
 from sqlalchemy.orm import Session, selectinload
-from sqlalchemy import select, delete, text
+from sqlalchemy import select, delete, func, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
-from .auth import AUTHORIZED_PARTIES, get_current_user, require_admin
+from .auth import AUTHORIZED_PARTIES, get_current_user, is_admin, require_admin
 from .database import get_db
 from .models import AnswerOption, Lesson, Question, QuizAttempt, UserLessonProgress
 from .services.users import get_or_create_user
 
-from .schemas.Lesson import LessonCreate, LessonResponse, LessonUpdate
-from .schemas.Quiz import QuizAnswer, QuizResponse, QuizSubmitResponse
+from .schemas.Lesson import (
+    LessonAdminSummary,
+    LessonCreate,
+    LessonResponse,
+    LessonUpdate,
+)
+from .schemas.Quiz import (
+    QuestionAdmin,
+    QuestionCreate,
+    QuestionOrder,
+    QuestionUpdate,
+    QuizAnswer,
+    QuizAttemptResponse,
+    QuizResponse,
+    QuizSubmitResponse,
+)
 from .schemas.LessonCompletion import LessonCompletionResponse
 from .schemas.UserProgress import UserProgressResponse
 
@@ -36,7 +50,13 @@ def get_me(
     db: Session = Depends(get_db)
 ):
     user = get_or_create_user(db, clerk_id)
-    return {"id": user.id, "clerk_id": user.clerk_id}
+    # Lets the frontend decide whether to show admin tools. It is only a hint:
+    # every admin endpoint still checks require_admin itself.
+    return {
+        "id": user.id,
+        "clerk_id": user.clerk_id,
+        "is_admin": is_admin(clerk_id)
+    }
 
 @app.get("/health")
 async def health_check():
@@ -81,6 +101,194 @@ def get_lesson_quiz(lesson_id: int, db: Session = Depends(get_db)):
     ).scalars().all()
 
     return {"lesson_id": lesson_id, "questions": questions}
+
+
+@app.get(
+    "/lessons/{lesson_id}/quiz/attempts",
+    response_model=list[QuizAttemptResponse]
+)
+def get_my_quiz_attempts(
+    lesson_id: int,
+    clerk_id: str = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    if db.get(Lesson, lesson_id) is None:
+        raise HTTPException(status_code=404, detail="Lesson not found")
+
+    user = get_or_create_user(db, clerk_id)
+
+    return db.execute(
+        select(QuizAttempt)
+        .where(
+            QuizAttempt.user_id == user.id,
+            QuizAttempt.lesson_id == lesson_id
+        )
+        .order_by(QuizAttempt.created_at.desc(), QuizAttempt.id.desc())
+    ).scalars().all()
+
+
+# --- admin: authoring questions -------------------------------------------
+
+def get_question_or_404(db: Session, question_id: int) -> Question:
+    question = db.get(Question, question_id)
+    if question is None:
+        raise HTTPException(status_code=404, detail="Question not found")
+    return question
+
+
+def commit_question(db: Session) -> None:
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="This lesson already has a question at that position"
+        )
+
+
+@app.get(
+    "/lessons/{lesson_id}/questions",
+    response_model=list[QuestionAdmin]
+)
+def get_lesson_questions(
+    lesson_id: int,
+    db: Session = Depends(get_db),
+    _admin: str = Depends(require_admin)
+):
+    if db.get(Lesson, lesson_id) is None:
+        raise HTTPException(status_code=404, detail="Lesson not found")
+
+    return db.execute(
+        select(Question)
+        .where(Question.lesson_id == lesson_id)
+        .options(selectinload(Question.options))
+        .order_by(Question.position)
+    ).scalars().all()
+
+
+@app.post(
+    "/lessons/{lesson_id}/questions",
+    status_code=201,
+    response_model=QuestionAdmin
+)
+def create_question(
+    lesson_id: int,
+    question_in: QuestionCreate,
+    db: Session = Depends(get_db),
+    _admin: str = Depends(require_admin)
+):
+    if db.get(Lesson, lesson_id) is None:
+        raise HTTPException(status_code=404, detail="Lesson not found")
+
+    position = question_in.position
+    if position is None:
+        last = db.scalar(
+            select(func.max(Question.position))
+            .where(Question.lesson_id == lesson_id)
+        )
+        position = (last or 0) + 1
+
+    question = Question(
+        lesson_id=lesson_id,
+        prompt=question_in.prompt,
+        position=position,
+        options=[
+            AnswerOption(text=option.text, is_correct=option.is_correct)
+            for option in question_in.options
+        ]
+    )
+    db.add(question)
+    commit_question(db)
+    db.refresh(question)
+    return question
+
+
+@app.post(
+    "/lessons/{lesson_id}/questions/reorder",
+    response_model=list[QuestionAdmin]
+)
+def reorder_questions(
+    lesson_id: int,
+    order: QuestionOrder,
+    db: Session = Depends(get_db),
+    _admin: str = Depends(require_admin)
+):
+    if db.get(Lesson, lesson_id) is None:
+        raise HTTPException(status_code=404, detail="Lesson not found")
+
+    questions = db.execute(
+        select(Question)
+        .where(Question.lesson_id == lesson_id)
+        .options(selectinload(Question.options))
+    ).scalars().all()
+    by_id = {question.id: question for question in questions}
+
+    if (
+        len(order.question_ids) != len(by_id)
+        or set(order.question_ids) != set(by_id)
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="question_ids must list every question of this lesson exactly once"
+        )
+
+    # Positions are unique per lesson, so move everything to distinct
+    # negative slots first; otherwise swapping two questions collides.
+    for index, question_id in enumerate(order.question_ids):
+        by_id[question_id].position = -(index + 1)
+    db.flush()
+    for index, question_id in enumerate(order.question_ids):
+        by_id[question_id].position = index + 1
+
+    commit_question(db)
+    return [by_id[question_id] for question_id in order.question_ids]
+
+
+@app.get("/questions/{question_id}", response_model=QuestionAdmin)
+def get_question(
+    question_id: int,
+    db: Session = Depends(get_db),
+    _admin: str = Depends(require_admin)
+):
+    return get_question_or_404(db, question_id)
+
+
+@app.patch("/questions/{question_id}", response_model=QuestionAdmin)
+def update_question(
+    question_id: int,
+    question_update: QuestionUpdate,
+    db: Session = Depends(get_db),
+    _admin: str = Depends(require_admin)
+):
+    question = get_question_or_404(db, question_id)
+    changes = question_update.model_dump(exclude_unset=True)
+
+    if "prompt" in changes:
+        question.prompt = changes["prompt"]
+    if "position" in changes:
+        question.position = changes["position"]
+    if "options" in changes:
+        # Attempts store only scores, so replacing options loses no history.
+        question.options = [
+            AnswerOption(text=option.text, is_correct=option.is_correct)
+            for option in question_update.options
+        ]
+
+    commit_question(db)
+    db.refresh(question)
+    return question
+
+
+@app.delete("/questions/{question_id}", status_code=204)
+def delete_question(
+    question_id: int,
+    db: Session = Depends(get_db),
+    _admin: str = Depends(require_admin)
+):
+    question = get_question_or_404(db, question_id)
+    db.delete(question)
+    db.commit()
 
 
 QUIZ_PASS_PERCENT = 70
@@ -221,6 +429,34 @@ def commit_lesson(db: Session) -> None:
         )
 
 
+@app.get("/admin/lessons", response_model=list[LessonAdminSummary])
+def get_admin_lessons(
+    db: Session = Depends(get_db),
+    _admin: str = Depends(require_admin)
+):
+    question_counts = (
+        select(Question.lesson_id, func.count(Question.id).label("question_count"))
+        .group_by(Question.lesson_id)
+        .subquery()
+    )
+    rows = db.execute(
+        select(
+            Lesson,
+            func.coalesce(question_counts.c.question_count, 0)
+        )
+        .outerjoin(question_counts, question_counts.c.lesson_id == Lesson.id)
+        .order_by(Lesson.id)
+    ).all()
+
+    return [
+        LessonAdminSummary(
+            **LessonResponse.model_validate(lesson).model_dump(),
+            question_count=count
+        )
+        for lesson, count in rows
+    ]
+
+
 @app.post("/lessons", status_code=201, response_model=LessonResponse)
 def create_lesson(
     lesson: LessonCreate,
@@ -275,6 +511,16 @@ def delete_lesson(
     db.execute(
         delete(QuizAttempt)
         .where(QuizAttempt.lesson_id == lesson_id)
+    )
+    # The FKs also cascade in Postgres, but don't rely on the database for it.
+    lesson_questions = select(Question.id).where(Question.lesson_id == lesson_id)
+    db.execute(
+        delete(AnswerOption)
+        .where(AnswerOption.question_id.in_(lesson_questions))
+    )
+    db.execute(
+        delete(Question)
+        .where(Question.lesson_id == lesson_id)
     )
     db.delete(lesson)
     db.commit()

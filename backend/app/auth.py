@@ -60,8 +60,12 @@ def get_current_user(
     return sub
 
 
+def is_admin(clerk_id: str) -> bool:
+    return clerk_id in ADMIN_CLERK_IDS
+
+
 def require_admin(clerk_id: str = Depends(get_current_user)) -> str:
-    if clerk_id not in ADMIN_CLERK_IDS:
+    if not is_admin(clerk_id):
         raise HTTPException(status_code=403, detail="Admin access required")
 
     return clerk_id
