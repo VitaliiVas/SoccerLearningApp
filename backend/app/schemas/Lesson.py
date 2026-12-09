@@ -34,3 +34,7 @@ class LessonResponse(BaseModel):
     description: str | None
     content: str
     xp_reward: int
+
+
+class LessonAdminSummary(LessonResponse):
+    question_count: int

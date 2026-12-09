@@ -5,15 +5,21 @@ from sqlalchemy.orm import Session, selectinload
 from sqlalchemy import select, delete, func, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
-from .auth import AUTHORIZED_PARTIES, get_current_user, require_admin
+from .auth import AUTHORIZED_PARTIES, get_current_user, is_admin, require_admin
 from .database import get_db
 from .models import AnswerOption, Lesson, Question, QuizAttempt, UserLessonProgress
 from .services.users import get_or_create_user
 
-from .schemas.Lesson import LessonCreate, LessonResponse, LessonUpdate
+from .schemas.Lesson import (
+    LessonAdminSummary,
+    LessonCreate,
+    LessonResponse,
+    LessonUpdate,
+)
 from .schemas.Quiz import (
     QuestionAdmin,
     QuestionCreate,
+    QuestionOrder,
     QuestionUpdate,
     QuizAnswer,
     QuizAttemptResponse,
@@ -44,7 +50,13 @@ def get_me(
     db: Session = Depends(get_db)
 ):
     user = get_or_create_user(db, clerk_id)
-    return {"id": user.id, "clerk_id": user.clerk_id}
+    # Lets the frontend decide whether to show admin tools. It is only a hint:
+    # every admin endpoint still checks require_admin itself.
+    return {
+        "id": user.id,
+        "clerk_id": user.clerk_id,
+        "is_admin": is_admin(clerk_id)
+    }
 
 @app.get("/health")
 async def health_check():
@@ -190,6 +202,47 @@ def create_question(
     commit_question(db)
     db.refresh(question)
     return question
+
+
+@app.post(
+    "/lessons/{lesson_id}/questions/reorder",
+    response_model=list[QuestionAdmin]
+)
+def reorder_questions(
+    lesson_id: int,
+    order: QuestionOrder,
+    db: Session = Depends(get_db),
+    _admin: str = Depends(require_admin)
+):
+    if db.get(Lesson, lesson_id) is None:
+        raise HTTPException(status_code=404, detail="Lesson not found")
+
+    questions = db.execute(
+        select(Question)
+        .where(Question.lesson_id == lesson_id)
+        .options(selectinload(Question.options))
+    ).scalars().all()
+    by_id = {question.id: question for question in questions}
+
+    if (
+        len(order.question_ids) != len(by_id)
+        or set(order.question_ids) != set(by_id)
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="question_ids must list every question of this lesson exactly once"
+        )
+
+    # Positions are unique per lesson, so move everything to distinct
+    # negative slots first; otherwise swapping two questions collides.
+    for index, question_id in enumerate(order.question_ids):
+        by_id[question_id].position = -(index + 1)
+    db.flush()
+    for index, question_id in enumerate(order.question_ids):
+        by_id[question_id].position = index + 1
+
+    commit_question(db)
+    return [by_id[question_id] for question_id in order.question_ids]
 
 
 @app.get("/questions/{question_id}", response_model=QuestionAdmin)
@@ -374,6 +427,34 @@ def commit_lesson(db: Session) -> None:
             status_code=409,
             detail="A lesson with this title already exists"
         )
+
+
+@app.get("/admin/lessons", response_model=list[LessonAdminSummary])
+def get_admin_lessons(
+    db: Session = Depends(get_db),
+    _admin: str = Depends(require_admin)
+):
+    question_counts = (
+        select(Question.lesson_id, func.count(Question.id).label("question_count"))
+        .group_by(Question.lesson_id)
+        .subquery()
+    )
+    rows = db.execute(
+        select(
+            Lesson,
+            func.coalesce(question_counts.c.question_count, 0)
+        )
+        .outerjoin(question_counts, question_counts.c.lesson_id == Lesson.id)
+        .order_by(Lesson.id)
+    ).all()
+
+    return [
+        LessonAdminSummary(
+            **LessonResponse.model_validate(lesson).model_dump(),
+            question_count=count
+        )
+        for lesson, count in rows
+    ]
 
 
 @app.post("/lessons", status_code=201, response_model=LessonResponse)

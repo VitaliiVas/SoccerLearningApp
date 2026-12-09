@@ -105,6 +105,11 @@ class QuestionUpdate(BaseModel):
         return check_options(options)
 
 
+class QuestionOrder(BaseModel):
+    # Every question id of the lesson, exactly once, in the new order.
+    question_ids: list[int] = Field(..., min_length=1)
+
+
 class AnswerOptionAdmin(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
