@@ -195,3 +195,34 @@ def test_submit_missing_lesson_or_empty_quiz_is_404(client, db_session):
 
     assert client.post("/lessons/999/quiz/submit", json=[]).status_code == 404
     assert client.post(f"/lessons/{lesson.id}/quiz/submit", json=[]).status_code == 404
+
+
+# --- /complete with a quiz ------------------------------------------------
+
+def test_complete_refused_until_quiz_passed(client, db_session):
+    lesson, keys = make_quiz(db_session, 2)
+    complete_url = f"/lessons/{lesson.id}/complete"
+    submit_url = f"/lessons/{lesson.id}/quiz/submit"
+
+    before = client.post(complete_url)
+    client.post(submit_url, json=answers_for(keys, 0))
+    after_fail = client.post(complete_url)
+
+    assert before.status_code == 409
+    assert after_fail.status_code == 409
+    assert db_session.scalars(select(UserLessonProgress)).all() == []
+
+    client.post(submit_url, json=answers_for(keys, 2))
+    after_pass = client.post(complete_url)
+
+    assert after_pass.status_code == 200
+    assert after_pass.json()["already_completed"] is True
+
+
+def test_complete_without_quiz_still_works(client, db_session):
+    lesson = make_lesson(db_session)
+
+    response = client.post(f"/lessons/{lesson.id}/complete")
+
+    assert response.status_code == 200
+    assert response.json()["already_completed"] is False

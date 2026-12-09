@@ -314,7 +314,29 @@ def complete_lesson(
             "already_completed": True
         }
 
-    # 4. Create the completion record
+    # 4. A lesson with a quiz only counts once the quiz has been passed
+    has_quiz = db.scalar(
+        select(Question.id).where(Question.lesson_id == lesson_id).limit(1)
+    ) is not None
+
+    if has_quiz:
+        passed_quiz = db.scalar(
+            select(QuizAttempt.id)
+            .where(
+                QuizAttempt.user_id == user.id,
+                QuizAttempt.lesson_id == lesson_id,
+                QuizAttempt.passed.is_(True)
+            )
+            .limit(1)
+        ) is not None
+
+        if not passed_quiz:
+            raise HTTPException(
+                status_code=409,
+                detail="Pass this lesson's quiz to complete it"
+            )
+
+    # 5. Create the completion record
     new_progress = UserLessonProgress(
         user_id=user.id,
         lesson_id=lesson_id
@@ -345,7 +367,7 @@ def complete_lesson(
             "already_completed": True
         }
 
-    # 5. New completion was saved successfully
+    # 6. New completion was saved successfully
     return {
         "lesson_id": lesson_id,
         "completed": True,
