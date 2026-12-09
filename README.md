@@ -55,7 +55,8 @@ SoccerLearningApp/
 └── frontend/
     ├── app/
     │   ├── page.tsx          # Lesson list (home)
-    │   └── lessons/[lessonId]/page.tsx   # Lesson detail page
+    │   ├── lessons/[lessonId]/page.tsx   # Lesson detail page
+    │   └── admin/            # Admin: manage lessons and quizzes
     ├── components/           # Navbar, LessonCard, CurrentUser, ...
     ├── types/                # Shared TypeScript types and API URL
     └── proxy.ts              # Clerk middleware
@@ -72,14 +73,26 @@ SoccerLearningApp/
 | Method | Endpoint | Description | Auth |
 |---|---|---|---|
 | GET | `/health` | Health check | No |
-| GET | `/me` | Returns the signed-in user's Clerk ID | Yes |
+| GET | `/me` | The signed-in user's ID, Clerk ID and `is_admin` flag | User |
+| GET | `/me/progress` | Completed lessons and total XP | User |
 | GET | `/lessons` | List all lessons | No |
 | GET | `/lessons/{id}` | Get one lesson | No |
-| POST | `/lessons` | Create a lesson | No* |
-| PATCH | `/lessons/{id}` | Update a lesson | No* |
-| DELETE | `/lessons/{id}` | Delete a lesson | No* |
+| POST | `/lessons/{id}/complete` | Mark a lesson complete (quiz must be passed first, if it has one) | User |
+| GET | `/lessons/{id}/quiz` | The lesson's quiz, without answers | No |
+| POST | `/lessons/{id}/quiz/submit` | Submit answers; 70% passes and completes the lesson | User |
+| GET | `/lessons/{id}/quiz/attempts` | Your attempts at the quiz | User |
+| GET | `/admin/lessons` | All lessons with their question counts | Admin |
+| POST | `/lessons` | Create a lesson | Admin |
+| PATCH | `/lessons/{id}` | Update a lesson | Admin |
+| DELETE | `/lessons/{id}` | Delete a lesson, its quiz, attempts and progress | Admin |
+| GET | `/lessons/{id}/questions` | The lesson's questions, with answers | Admin |
+| POST | `/lessons/{id}/questions` | Add a question | Admin |
+| POST | `/lessons/{id}/questions/reorder` | Reorder all of a lesson's questions | Admin |
+| GET | `/questions/{id}` | Get one question, with answers | Admin |
+| PATCH | `/questions/{id}` | Update a question (options are replaced) | Admin |
+| DELETE | `/questions/{id}` | Delete a question | Admin |
 
-\* Write endpoints aren't protected yet. Adding admin-only access is on the to-do list.
+**User** needs a valid Clerk session token (401 without one). **Admin** also needs the user's Clerk ID to be listed in the backend's `ADMIN_CLERK_IDS` environment variable (comma-separated); everyone else gets 403. Admins manage lessons and quizzes from the `/admin` page in the frontend, which links from the navbar for admins only.
 
 When the backend is running, you can find interactive API docs at `http://localhost:8000/docs`.
 
