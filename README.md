@@ -45,10 +45,17 @@ SoccerLearningApp/
 ├── backend/
 │   ├── alembic/              # Database migrations
 │   ├── app/
-│   │   ├── main.py           # FastAPI app and routes
+│   │   ├── main.py           # FastAPI app, CORS and router registration
+│   │   ├── routers/          # Endpoints, one file per resource
+│   │   │   ├── health.py     # /health, /ready
+│   │   │   ├── users.py      # /me, /me/progress
+│   │   │   ├── lessons.py    # Lessons, completion, admin lesson CRUD
+│   │   │   ├── quizzes.py    # Taking a quiz: fetch, submit, attempts
+│   │   │   └── questions.py  # Admin quiz question authoring
 │   │   ├── models.py         # SQLAlchemy models (Lesson, User, UserLessonProgress)
 │   │   ├── database.py       # Engine, session and DB dependency
 │   │   ├── auth.py           # Clerk JWT verification
+│   │   ├── services/         # Shared logic (get_or_create_user)
 │   │   └── schemas/          # Pydantic request/response schemas
 │   ├── alembic.ini
 │   └── requirements.txt
