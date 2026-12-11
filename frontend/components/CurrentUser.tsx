@@ -8,20 +8,20 @@ import type { Me } from "@/types/admin";
 
 /** Adds the Admin link to the main nav for users the API reports as admins. */
 export default function CurrentUser() {
-  const { isLoaded, isSignedIn, getToken } = useAuth();
-  const [me, setMe] = useState<Me | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { isLoaded, isSignedIn, userId, getToken } = useAuth();
+  // The profile is stored with the user it belongs to, so switching accounts
+  // never shows the previous user's Admin link.
+  const [me, setMe] = useState<{ userId: string; data: Me } | null>(null);
+  const [error, setError] = useState<{ userId: string; message: string } | null>(null);
 
   useEffect(() => {
-    if (!isLoaded || !isSignedIn) {
+    if (!isLoaded || !isSignedIn || !userId) {
       return;
     }
 
     const controller = new AbortController();
 
     const fetchMe = async () => {
-      setError(null);
-
       try {
         const token = await getToken();
         if (!token) {
@@ -37,34 +37,45 @@ export default function CurrentUser() {
         }
 
         const data: Me = await response.json();
-        setMe(data);
+        setMe({ userId, data });
+        setError(null);
       } catch (error) {
         if (error instanceof Error && error.name === "AbortError") {
           return;
         }
 
-        setError(
-          error instanceof Error
-            ? error.message
-            : "Something went wrong while loading your profile.",
-        );
+        setError({
+          userId,
+          message:
+            error instanceof Error
+              ? error.message
+              : "Something went wrong while loading your profile.",
+        });
       }
     };
 
     fetchMe();
 
     return () => controller.abort();
-  }, [isLoaded, isSignedIn, getToken]);
+  }, [isLoaded, isSignedIn, userId, getToken]);
 
-  if (error) {
+  if (!isLoaded || !isSignedIn) {
+    return null;
+  }
+
+  if (error?.userId === userId) {
     return (
-      <span role="status" title={error} className="ml-2 hidden text-xs text-foul sm:inline">
+      <span
+        role="status"
+        title={error.message}
+        className="ml-2 hidden text-xs text-foul sm:inline"
+      >
         Profile unavailable
       </span>
     );
   }
 
-  if (!me?.is_admin) {
+  if (me?.userId !== userId || !me.data.is_admin) {
     return null;
   }
 
