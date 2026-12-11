@@ -1,13 +1,10 @@
 "use client";
 
+import { IconPlus, IconX } from "@tabler/icons-react";
 import { useId, useState } from "react";
+import { Input, Textarea } from "@/components/ui/input";
 import { LIMITS, type QuestionInput } from "@/types/admin";
-import {
-  inputClass,
-  labelClass,
-  primaryButton,
-  secondaryButton,
-} from "./styles";
+import { labelClass, primaryButton, secondaryButton } from "./styles";
 
 interface QuestionFormProps {
   initial?: QuestionInput;
@@ -85,11 +82,10 @@ export default function QuestionForm({
   }
 
   return (
-    <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
+    <form onSubmit={(event) => void handleSubmit(event)} className="space-y-5">
       <label className={labelClass}>
         Question
-        <textarea
-          className={inputClass}
+        <Textarea
           value={prompt}
           onChange={(event) => setPrompt(event.target.value)}
           maxLength={LIMITS.prompt}
@@ -99,7 +95,7 @@ export default function QuestionForm({
       </label>
 
       <fieldset>
-        <legend className={labelClass}>Answers — select the correct one</legend>
+        <legend className={labelClass}>Answers: select the correct one</legend>
         <ul className="mt-2 space-y-2">
           {options.map((text, index) => (
             <li key={index} className="flex items-center gap-3">
@@ -109,25 +105,26 @@ export default function QuestionForm({
                 checked={correct === index}
                 onChange={() => setCorrect(index)}
                 aria-label={`Answer ${index + 1} is correct`}
-                className="size-4 accent-emerald-700"
+                className="size-4 shrink-0 accent-turf"
               />
-              <input
-                className={`${inputClass} mt-0`}
-                value={text}
-                onChange={(event) => setOption(index, event.target.value)}
-                maxLength={LIMITS.optionText}
-                placeholder={`Answer ${index + 1}`}
-                aria-label={`Answer ${index + 1}`}
-                required
-              />
+              <div className="min-w-0 flex-1 [&>div]:mt-0">
+                <Input
+                  value={text}
+                  onChange={(event) => setOption(index, event.target.value)}
+                  maxLength={LIMITS.optionText}
+                  placeholder={`Answer ${index + 1}`}
+                  aria-label={`Answer ${index + 1}`}
+                  required
+                />
+              </div>
               <button
                 type="button"
                 onClick={() => removeOption(index)}
                 disabled={options.length <= MIN_OPTIONS}
                 aria-label={`Remove answer ${index + 1}`}
-                className="rounded-lg px-2 py-1 text-slate-500 hover:bg-slate-100 hover:text-red-800 disabled:invisible"
+                className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-chalk-muted transition hover:bg-foul/10 hover:text-foul disabled:invisible"
               >
-                ✕
+                <IconX aria-hidden="true" size={18} />
               </button>
             </li>
           ))}
@@ -136,20 +133,21 @@ export default function QuestionForm({
           <button
             type="button"
             onClick={() => setOptions((current) => [...current, ""])}
-            className="mt-2 text-sm font-semibold text-emerald-800 hover:text-emerald-950"
+            className="mt-3 inline-flex items-center gap-1.5 rounded text-sm font-semibold text-turf transition hover:text-chalk"
           >
-            + Add answer
+            <IconPlus aria-hidden="true" size={16} />
+            Add answer
           </button>
         )}
       </fieldset>
 
       {error && (
-        <p role="alert" className="text-sm text-red-800">
+        <p role="alert" className="rounded-md border border-foul/35 bg-foul/10 px-4 py-3 text-sm text-foul-soft">
           {error}
         </p>
       )}
 
-      <div className="flex gap-3">
+      <div className="flex gap-3 pt-1">
         <button type="submit" disabled={saving} className={primaryButton}>
           {saving ? "Saving…" : submitLabel}
         </button>

@@ -1,26 +1,130 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* Floodlit: a pitch under stadium floodlights at night. */
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-hanken), ui-sans-serif, system-ui, sans-serif;
+  --font-score: var(--font-big-shoulders), var(--font-hanken), sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@theme {
+  --color-night: #08170f;
+  --color-pitch: #10261c;
+  --color-pitch-raised: #163324;
+  --color-board: #040c07;
+  --color-chalk: #eef3ea;
+  --color-chalk-muted: #9db2a5;
+  --color-line: rgb(238 243 234 / 0.13);
+  --color-turf: #2fa866;
+  --color-turf-deep: #278f57;
+  --color-flood: #f4d35e;
+  --color-flood-bright: #f8df85;
+  --color-flood-ink: #13200f;
+  --color-foul: #f0806f;
+  --color-foul-soft: #f6b4a9;
+  --color-amber: #f2a65a;
+
+  --animate-spotlight: spotlight 2.2s cubic-bezier(0.16, 1, 0.3, 1) 0.25s 1 forwards;
+}
+
+@keyframes spotlight {
+  0% {
+    opacity: 0;
+    transform: translate(-72%, -62%) scale(0.5);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -40%) scale(1);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+@layer base {
+  html {
+    color-scheme: dark;
+    background-color: var(--color-night);
+    scrollbar-color: #2a4a38 var(--color-night);
+  }
+
+  body {
+    background-color: var(--color-night);
+    /* Mown turf: faint alternating bands, like a freshly cut pitch. */
+    background-image: repeating-linear-gradient(
+      90deg,
+      #0a1a12 0 120px,
+      #0b1d14 120px 240px
+    );
+    color: var(--color-chalk);
+    font-family: var(--font-sans);
+    caret-color: var(--color-flood);
+  }
+
+  ::selection {
+    background-color: rgb(244 211 94 / 0.32);
+    color: #ffffff;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-flood);
+    outline-offset: 3px;
+  }
+
+  a {
+    text-underline-offset: 0.22em;
+  }
+
+  ::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--color-night);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #2a4a38;
+    border: 3px solid var(--color-night);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #3a6450;
+  }
+}
+
+@layer components {
+  /* A lit patch of pitch: closer, brighter mowing bands under a soft glow. */
+  .turf-panel {
+    background-color: #0f2619;
+    background-image:
+      radial-gradient(
+        520px 420px at 28% 0%,
+        rgb(255 246 205 / 0.14),
+        rgb(255 246 205 / 0.03) 55%,
+        transparent 75%
+      ),
+      repeating-linear-gradient(90deg, #0e2418 0 90px, #10281b 90px 180px);
+  }
+
+  /* Corner-flag arcs, drawn in chalk in each corner of a pitch zone. */
+  .corner-arcs {
+    --arc: rgb(47 168 102 / 0.85);
+    background-image:
+      radial-gradient(circle at 0 0, transparent 13px, var(--arc) 13px 15px, transparent 15.5px),
+      radial-gradient(circle at 100% 0, transparent 13px, var(--arc) 13px 15px, transparent 15.5px),
+      radial-gradient(circle at 0 100%, transparent 13px, var(--arc) 13px 15px, transparent 15.5px),
+      radial-gradient(circle at 100% 100%, transparent 13px, var(--arc) 13px 15px, transparent 15.5px);
+    background-position:
+      top left,
+      top right,
+      bottom left,
+      bottom right;
+    background-size: 18px 18px;
+    background-repeat: no-repeat;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-spotlight {
+    animation: none;
+    opacity: 1;
+    transform: translate(-50%, -40%) scale(1);
+  }
 }

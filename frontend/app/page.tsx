@@ -1,12 +1,17 @@
 "use client";
 
-import { API_URL, type Lesson } from "@/types/lesson";
-import LessonCard from "@/components/LessonCard";
-import ProgressSummary from "@/components/ProgressSummary";
-import useUserProgress from "@/hooks/useUserProgress";
+import { useAuth } from "@clerk/nextjs";
 import { useEffect, useState } from "react";
+import LessonCard from "@/components/LessonCard";
+import NextLessonHero, { AllCompleteHero, HeroStage } from "@/components/NextLessonHero";
+import ProgressPanel from "@/components/ProgressPanel";
+import { HoverEffect } from "@/components/ui/card-hover-effect";
+import { alertTitle, retryButton } from "@/components/ui/classes";
+import useUserProgress from "@/hooks/useUserProgress";
+import { API_URL, type Lesson } from "@/types/lesson";
 
 export default function HomePage() {
+  const { isSignedIn } = useAuth();
   const {
     progress,
     loading: progressLoading,
@@ -56,108 +61,114 @@ export default function HomePage() {
     return () => controller.abort();
   }, [retryCount]);
 
+  const completedIds = new Set(progress?.completed_lessons ?? []);
+  const completedCount = lessons.filter((lesson) => completedIds.has(lesson.id)).length;
+  const nextIndex = lessons.findIndex((lesson) => !completedIds.has(lesson.id));
+  const nextLesson = nextIndex >= 0 ? lessons[nextIndex] : null;
+
+  let nextLabel: string | null = null;
+  if (!isSignedIn) {
+    nextLabel = "Start here";
+  } else if (progress) {
+    nextLabel = completedCount === 0 ? "Your first lesson" : "Your next lesson";
+  }
+
+  let hero;
+  if (loading || progressLoading) {
+    hero = (
+      <HeroStage>
+        <p role="status" className="text-lg text-chalk-muted">
+          Loading lessons…
+        </p>
+        <div aria-hidden="true" className="mt-6 space-y-3">
+          <div className="h-12 w-4/5 animate-pulse rounded-md bg-chalk/10" />
+          <div className="h-5 w-3/5 animate-pulse rounded bg-chalk/[0.07]" />
+        </div>
+      </HeroStage>
+    );
+  } else if (error) {
+    hero = (
+      <HeroStage>
+        <div role="alert" className="text-foul-soft">
+          <h1 className={`${alertTitle} text-3xl tracking-[-0.02em]`}>Lessons couldn’t be loaded.</h1>
+          <p className="mt-3">{error}</p>
+          <p className="mt-1 text-sm">Make sure the learning API is running, then try again.</p>
+          <button type="button" onClick={() => setRetryCount((count) => count + 1)} className={retryButton}>
+            Try again
+          </button>
+        </div>
+      </HeroStage>
+    );
+  } else if (lessons.length === 0) {
+    hero = (
+      <HeroStage>
+        <h1 className="text-4xl font-extrabold tracking-[-0.03em] sm:text-5xl">No lessons yet.</h1>
+        <p className="mt-4 text-lg text-chalk-muted">
+          No lessons are available yet. Check back soon.
+        </p>
+      </HeroStage>
+    );
+  } else if (nextLesson) {
+    hero = (
+      <NextLessonHero
+        lesson={nextLesson}
+        position={nextIndex + 1}
+        total={lessons.length}
+        label={nextLabel}
+      />
+    );
+  } else {
+    hero = <AllCompleteHero totalXp={progress?.total_xp ?? null} />;
+  }
+
+  const showList = !loading && !error && lessons.length > 0;
+
   return (
-    <main className="flex-1 bg-[#f5f7f2] px-5 py-12 text-slate-900 sm:px-8 sm:py-16">
-      <div className="mx-auto max-w-6xl">
-        <header className="mb-10 border-b border-slate-200 pb-8">
-          <p className="mb-3 text-sm font-bold uppercase tracking-[0.2em] text-emerald-700">
-            Learn the game
-          </p>
-          <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
-            Soccer Learning
-          </h1>
-          <p className="mt-4 max-w-2xl text-lg leading-8 text-slate-600">
-            Build your soccer knowledge one lesson at a time. Pick a lesson and
-            get started.
-          </p>
-        </header>
+    <main className="flex-1 pb-20">
+      <div className="mx-auto max-w-[75rem] px-5 pt-6 sm:px-8 sm:pt-8">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_23.75rem] lg:gap-6">
+          {hero}
+          <ProgressPanel
+            progress={progress}
+            loading={progressLoading}
+            error={progressError}
+            onRetry={refetch}
+            completed={completedCount}
+            total={lessons.length}
+          />
+        </div>
 
-        {progressLoading && (
-          <p
-            role="status"
-            className="mb-8 rounded-xl bg-white p-6 text-slate-600 shadow-sm"
-          >
-            Loading your progress…
-          </p>
-        )}
-
-        {progressError && (
-          <div
-            role="alert"
-            className="mb-8 rounded-xl border border-red-200 bg-red-50 p-6 text-red-800"
-          >
-            <p className="font-semibold">Your progress couldn’t be loaded.</p>
-            <p className="mt-1 text-sm">{progressError}</p>
-            <button
-              type="button"
-              onClick={refetch}
-              className="mt-4 rounded-lg bg-red-800 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-800"
-            >
-              Try again
-            </button>
-          </div>
-        )}
-
-        <ProgressSummary progress={progress} />
-
-        <section aria-labelledby="lessons-heading">
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-            <h2 id="lessons-heading" className="text-2xl font-bold">
-              Lessons
-            </h2>
-            {!loading && !error && (
-              <p className="text-sm text-slate-600">
+        {showList && (
+          <section id="lessons" aria-labelledby="lessons-heading" className="mt-14 scroll-mt-24">
+            <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+              <div>
+                <h2 id="lessons-heading" className="text-[1.75rem] font-extrabold tracking-[-0.02em]">
+                  All lessons
+                </h2>
+                <p className="mt-1.5 text-chalk-muted">
+                  Build your soccer knowledge one lesson at a time. Pick a lesson and get started.
+                </p>
+              </div>
+              <p className="text-sm text-chalk-muted">
                 {lessons.length} {lessons.length === 1 ? "lesson" : "lessons"}
+                {progress && ` · ${completedCount} completed`}
               </p>
-            )}
-          </div>
-
-          {loading && (
-            <p role="status" className="rounded-xl bg-white p-6 text-slate-600 shadow-sm">
-              Loading lessons…
-            </p>
-          )}
-
-          {error && (
-            <div
-              role="alert"
-              className="rounded-xl border border-red-200 bg-red-50 p-6 text-red-800"
-            >
-              <p className="font-semibold">Lessons couldn’t be loaded.</p>
-              <p className="mt-1 text-sm">{error}</p>
-              <p className="mt-2 text-sm">
-                Make sure the learning API is running, then try again.
-              </p>
-              <button
-                type="button"
-                onClick={() => setRetryCount((count) => count + 1)}
-                className="mt-4 rounded-lg bg-red-800 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-800"
-              >
-                Try again
-              </button>
             </div>
-          )}
-
-          {!loading && !error && lessons.length === 0 && (
-            <p className="rounded-xl bg-white p-6 text-slate-600 shadow-sm">
-              No lessons are available yet. Check back soon.
-            </p>
-          )}
-
-          {!loading && !error && lessons.length > 0 && (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {lessons.map((lesson) => (
+            <HoverEffect
+              className="mt-5"
+              items={lessons}
+              getKey={(lesson) => lesson.id}
+              getHref={(lesson) => `/lessons/${lesson.id}`}
+              renderItem={(lesson) => (
                 <LessonCard
-                  key={lesson.id}
                   lesson={lesson}
-                  completed={
-                    progress?.completed_lessons.includes(lesson.id) ?? false
-                  }
+                  completed={completedIds.has(lesson.id)}
+                  upNext={lesson.id === nextLesson?.id}
                 />
-              ))}
-            </div>
-          )}
-        </section>
+              )}
+            />
+          </section>
+        )}
       </div>
     </main>
   );

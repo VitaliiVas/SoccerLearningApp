@@ -1,13 +1,16 @@
 "use client";
 
+import { IconPencil, IconPlus, IconTrash } from "@tabler/icons-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import AdminGate from "@/components/admin/AdminGate";
 import LessonForm from "@/components/admin/LessonForm";
-import { cardClass, dangerButton, primaryButton } from "@/components/admin/styles";
+import { cardClass, dangerButton, primaryButton, secondaryButton } from "@/components/admin/styles";
+import { alertPanel, alertTitle, retryButton, statusPanel } from "@/components/ui/classes";
 import useAdminApi, { errorMessage } from "@/hooks/useAdminApi";
 import type { LessonAdminSummary, LessonInput } from "@/types/admin";
 import type { Lesson } from "@/types/lesson";
+import { cn } from "@/lib/utils";
 
 function AdminDashboard() {
   const api = useAdminApi();
@@ -64,16 +67,19 @@ function AdminDashboard() {
   }
 
   return (
-    <main className="flex-1 bg-[#f5f7f2] px-5 py-12 text-slate-900 sm:px-8 sm:py-16">
+    <main className="flex-1 px-5 pt-8 pb-20 sm:px-8 sm:pt-10">
       <div className="mx-auto max-w-5xl">
-        <header className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-6">
+        <header className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6">
           <div>
-            <p className="mb-2 text-sm font-bold uppercase tracking-[0.2em] text-emerald-700">
-              Admin
-            </p>
-            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+            <h1 className="text-3xl font-extrabold tracking-[-0.025em] sm:text-4xl">
               Lessons &amp; quizzes
             </h1>
+            {lessons !== null && (
+              <p className="mt-2 text-chalk-muted">
+                {lessons.length} {lessons.length === 1 ? "lesson" : "lessons"} ·{" "}
+                {lessons.filter((lesson) => lesson.question_count === 0).length} without a quiz
+              </p>
+            )}
           </div>
           {!creating && (
             <button
@@ -84,25 +90,26 @@ function AdminDashboard() {
               }}
               className={primaryButton}
             >
-              + New lesson
+              <IconPlus aria-hidden="true" size={18} />
+              New lesson
             </button>
           )}
         </header>
 
         {notice && (
-          <p role="status" className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-900">
+          <p role="status" className="mb-6 rounded-lg border border-turf/40 bg-turf/10 px-5 py-4 text-chalk">
             {notice}
           </p>
         )}
         {actionError && (
-          <p role="alert" className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-red-800">
+          <p role="alert" className={cn(alertPanel, "mb-6 px-5 py-4")}>
             {actionError}
           </p>
         )}
 
         {creating && (
-          <section aria-labelledby="new-lesson-heading" className={`${cardClass} mb-8`}>
-            <h2 id="new-lesson-heading" className="mb-4 text-xl font-bold">
+          <section aria-labelledby="new-lesson-heading" className={cn(cardClass, "mb-8")}>
+            <h2 id="new-lesson-heading" className="mb-5 text-xl font-bold">
               New lesson
             </h2>
             <LessonForm
@@ -114,73 +121,67 @@ function AdminDashboard() {
         )}
 
         {loadError && (
-          <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-6 text-red-800">
-            <p className="font-semibold">Lessons couldn’t be loaded.</p>
+          <div role="alert" className={alertPanel}>
+            <p className={alertTitle}>Lessons couldn’t be loaded.</p>
             <p className="mt-1 text-sm">{loadError}</p>
-            <button
-              type="button"
-              onClick={() => void load()}
-              className="mt-4 rounded-lg bg-red-800 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-900"
-            >
+            <button type="button" onClick={() => void load()} className={retryButton}>
               Try again
             </button>
           </div>
         )}
 
         {!loadError && lessons === null && (
-          <p role="status" className="rounded-xl bg-white p-6 text-slate-600 shadow-sm">
+          <p role="status" className={statusPanel}>
             Loading lessons…
           </p>
         )}
 
         {lessons !== null && lessons.length === 0 && (
-          <p className="rounded-xl bg-white p-6 text-slate-600 shadow-sm">
-            No lessons yet. Create the first one.
-          </p>
+          <p className={statusPanel}>No lessons yet. Create the first one.</p>
         )}
 
         {lessons !== null && lessons.length > 0 && (
-          <ul className="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-pitch">
             {lessons.map((lesson) => (
-              <li key={lesson.id} className="flex flex-wrap items-center gap-4 p-5">
-                <div className="min-w-0 flex-1">
+              <li key={lesson.id} className="flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4 transition-colors hover:bg-pitch-raised/60">
+                <div className="min-w-0 flex-1 basis-64">
                   <Link
                     href={`/admin/lessons/${lesson.id}`}
-                    className="font-bold text-slate-900 hover:text-emerald-800"
+                    className="rounded font-bold text-chalk transition-colors hover:text-flood"
                   >
                     {lesson.title}
                   </Link>
-                  <p className="mt-1 truncate text-sm text-slate-600">
+                  <p className="mt-1 truncate text-sm text-chalk-muted">
                     {lesson.description || "No description"}
                   </p>
                 </div>
-                <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
+                <span className="font-score w-16 text-right text-xl font-extrabold tracking-wide text-flood tabular-nums">
                   {lesson.xp_reward} XP
                 </span>
                 <span
-                  className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                  className={cn(
+                    "w-28 rounded-full border px-3 py-1 text-center text-xs font-semibold",
                     lesson.question_count > 0
-                      ? "bg-sky-50 text-sky-800"
-                      : "bg-amber-50 text-amber-800"
-                  }`}
+                      ? "border-turf/40 text-turf"
+                      : "border-amber/45 text-amber",
+                  )}
                 >
                   {lesson.question_count === 0
                     ? "No quiz"
                     : `${lesson.question_count} ${lesson.question_count === 1 ? "question" : "questions"}`}
                 </span>
                 <div className="flex gap-2">
-                  <Link
-                    href={`/admin/lessons/${lesson.id}`}
-                    className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-                  >
+                  <Link href={`/admin/lessons/${lesson.id}`} className={cn(secondaryButton, "py-2")}>
+                    <IconPencil aria-hidden="true" size={16} />
                     Edit
                   </Link>
                   <button
                     type="button"
                     onClick={() => void deleteLesson(lesson)}
                     disabled={deletingId === lesson.id}
-                    className={dangerButton}
+                    className={cn(dangerButton, "py-2")}
                   >
+                    <IconTrash aria-hidden="true" size={16} />
                     {deletingId === lesson.id ? "Deleting…" : "Delete"}
                   </button>
                 </div>

@@ -1,11 +1,12 @@
 "use client";
 
 import { useAuth } from "@clerk/nextjs";
-import Link from "next/link";
 import { useEffect, useState } from "react";
+import NavLink from "@/components/NavLink";
 import { API_URL } from "@/types/lesson";
 import type { Me } from "@/types/admin";
 
+/** Adds the Admin link to the main nav for users the API reports as admins. */
 export default function CurrentUser() {
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const [me, setMe] = useState<Me | null>(null);
@@ -57,29 +58,19 @@ export default function CurrentUser() {
 
   if (error) {
     return (
-      <span className="text-xs text-red-700" role="status">
-        {error}
+      <span role="status" title={error} className="ml-2 hidden text-xs text-foul sm:inline">
+        Profile unavailable
       </span>
     );
   }
 
-  if (!me) {
+  if (!me?.is_admin) {
     return null;
   }
 
   return (
-    <>
-      {me.is_admin && (
-        <Link
-          href="/admin"
-          className="rounded-lg px-3 py-2 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
-        >
-          Admin
-        </Link>
-      )}
-      <span className="hidden text-xs text-slate-500 sm:inline" title={me.clerk_id}>
-        {me.clerk_id}
-      </span>
-    </>
+    <NavLink href="/admin" sectionPrefixes={["/admin"]}>
+      Admin
+    </NavLink>
   );
 }

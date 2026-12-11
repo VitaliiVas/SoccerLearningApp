@@ -1,10 +1,13 @@
 "use client";
 
 import { SignInButton, useAuth } from "@clerk/nextjs";
+import { IconArrowLeft } from "@tabler/icons-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { primaryButton, retryButton, textLink } from "@/components/ui/classes";
 import useAdminApi, { errorMessage } from "@/hooks/useAdminApi";
 import type { Me } from "@/types/admin";
+import { cn } from "@/lib/utils";
 
 type Check =
   | { identity: string; status: "admin" | "forbidden" }
@@ -12,10 +15,8 @@ type Check =
 
 function Panel({ children }: { children: React.ReactNode }) {
   return (
-    <main className="flex-1 bg-[#f5f7f2] px-5 py-12 text-slate-900 sm:px-8 sm:py-16">
-      <div className="mx-auto max-w-3xl rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-        {children}
-      </div>
+    <main className="flex-1 px-5 pt-10 pb-20 sm:px-8 sm:pt-14">
+      <div className="mx-auto max-w-3xl rounded-lg border border-line bg-pitch p-8">{children}</div>
     </main>
   );
 }
@@ -60,12 +61,9 @@ export default function AdminGate({ children }: { children: React.ReactNode }) {
     return (
       <Panel>
         <h1 className="text-2xl font-bold">Admin</h1>
-        <p className="mt-2 text-slate-600">Sign in with an admin account to continue.</p>
+        <p className="mt-2 text-chalk-muted">Sign in with an admin account to continue.</p>
         <SignInButton>
-          <button
-            type="button"
-            className="mt-5 rounded-lg bg-emerald-700 px-5 py-3 font-semibold text-white transition hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
-          >
+          <button type="button" className={cn(primaryButton, "mt-6 px-6 py-3 text-base")}>
             Sign in
           </button>
         </SignInButton>
@@ -78,7 +76,7 @@ export default function AdminGate({ children }: { children: React.ReactNode }) {
   if (!current) {
     return (
       <Panel>
-        <p role="status" className="text-slate-600">
+        <p role="status" className="text-chalk-muted">
           Checking your access…
         </p>
       </Panel>
@@ -88,13 +86,13 @@ export default function AdminGate({ children }: { children: React.ReactNode }) {
   if (current.status === "error") {
     return (
       <Panel>
-        <div role="alert" className="text-red-800">
-          <h1 className="text-2xl font-bold">Couldn’t check your access</h1>
+        <div role="alert" className="text-foul-soft">
+          <h1 className="text-2xl font-bold text-foul">Couldn’t check your access</h1>
           <p className="mt-2">{current.message}</p>
           <button
             type="button"
             onClick={() => setRetry((count) => count + 1)}
-            className="mt-5 rounded-lg bg-red-800 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-800"
+            className={retryButton}
           >
             Try again
           </button>
@@ -107,14 +105,12 @@ export default function AdminGate({ children }: { children: React.ReactNode }) {
     return (
       <Panel>
         <h1 className="text-2xl font-bold">Admins only</h1>
-        <p className="mt-2 text-slate-600">
+        <p className="mt-2 text-chalk-muted">
           Your account doesn’t have permission to manage lessons and quizzes.
         </p>
-        <Link
-          href="/"
-          className="mt-5 inline-flex font-semibold text-emerald-800 hover:text-emerald-950"
-        >
-          ← Back to lessons
+        <Link href="/" className={cn(textLink, "mt-6")}>
+          <IconArrowLeft aria-hidden="true" size={18} />
+          Back to lessons
         </Link>
       </Panel>
     );
