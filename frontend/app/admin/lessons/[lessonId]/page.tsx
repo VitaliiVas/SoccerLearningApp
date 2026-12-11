@@ -1,5 +1,15 @@
 "use client";
 
+import {
+  IconArrowDown,
+  IconArrowLeft,
+  IconArrowUp,
+  IconCheck,
+  IconExternalLink,
+  IconPencil,
+  IconPoint,
+  IconTrash,
+} from "@tabler/icons-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
@@ -9,11 +19,14 @@ import QuestionForm from "@/components/admin/QuestionForm";
 import {
   cardClass,
   dangerButton,
+  iconButton,
   secondaryButton,
 } from "@/components/admin/styles";
+import { alertPanel, alertTitle, retryButton, statusPanel, textLink } from "@/components/ui/classes";
 import useAdminApi, { ApiError, errorMessage } from "@/hooks/useAdminApi";
 import type { LessonInput, QuestionAdmin, QuestionInput } from "@/types/admin";
 import type { Lesson } from "@/types/lesson";
+import { cn } from "@/lib/utils";
 
 function QuestionItem({
   question,
@@ -36,7 +49,7 @@ function QuestionItem({
 
   if (editing) {
     return (
-      <li className="p-5">
+      <li className="bg-pitch-raised/40 p-5">
         <QuestionForm
           initial={{ prompt: question.prompt, options: question.options }}
           submitLabel="Save question"
@@ -52,20 +65,29 @@ function QuestionItem({
 
   return (
     <li className="flex gap-4 p-5">
-      <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-bold text-slate-600">
+      <span className="font-score mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full border border-line bg-board text-lg font-extrabold text-chalk tabular-nums">
         {index + 1}
       </span>
       <div className="min-w-0 flex-1">
-        <p className="font-semibold text-slate-900">{question.prompt}</p>
-        <ul className="mt-2 space-y-1 text-sm">
+        <p className="font-semibold text-chalk">{question.prompt}</p>
+        <ul className="mt-2.5 space-y-1.5 text-sm">
           {question.options.map((option) => (
             <li
               key={option.id}
-              className={option.is_correct ? "font-semibold text-emerald-800" : "text-slate-600"}
+              className={cn(
+                "flex items-start gap-2",
+                option.is_correct ? "font-semibold text-turf" : "text-chalk-muted",
+              )}
             >
-              {option.is_correct ? "✓ " : "· "}
-              {option.text}
-              {option.is_correct && <span className="sr-only"> (correct answer)</span>}
+              {option.is_correct ? (
+                <IconCheck aria-hidden="true" size={16} className="mt-0.5 shrink-0" />
+              ) : (
+                <IconPoint aria-hidden="true" size={16} className="mt-0.5 shrink-0" />
+              )}
+              <span>
+                {option.text}
+                {option.is_correct && <span className="sr-only"> (correct answer)</span>}
+              </span>
             </li>
           ))}
         </ul>
@@ -77,24 +99,26 @@ function QuestionItem({
             onClick={() => onMove(-1)}
             disabled={busy || index === 0}
             aria-label="Move question up"
-            className="rounded-lg border border-slate-300 px-2 py-1 text-slate-600 hover:bg-slate-50 disabled:opacity-30"
+            className={iconButton}
           >
-            ↑
+            <IconArrowUp aria-hidden="true" size={16} />
           </button>
           <button
             type="button"
             onClick={() => onMove(1)}
             disabled={busy || index === count - 1}
             aria-label="Move question down"
-            className="rounded-lg border border-slate-300 px-2 py-1 text-slate-600 hover:bg-slate-50 disabled:opacity-30"
+            className={iconButton}
           >
-            ↓
+            <IconArrowDown aria-hidden="true" size={16} />
           </button>
         </div>
-        <button type="button" onClick={() => setEditing(true)} disabled={busy} className={secondaryButton}>
+        <button type="button" onClick={() => setEditing(true)} disabled={busy} className={cn(secondaryButton, "py-2")}>
+          <IconPencil aria-hidden="true" size={16} />
           Edit
         </button>
-        <button type="button" onClick={onDelete} disabled={busy} className={dangerButton}>
+        <button type="button" onClick={onDelete} disabled={busy} className={cn(dangerButton, "py-2")}>
+          <IconTrash aria-hidden="true" size={16} />
           Delete
         </button>
       </div>
@@ -209,22 +233,22 @@ function LessonEditor({ id }: { id: number }) {
 
   if (notFound) {
     return (
-      <section role="alert" className={`${cardClass} mt-8`}>
+      <section role="alert" className={cn(cardClass, "mt-6")}>
         <h1 className="text-2xl font-bold">Lesson not found</h1>
-        <p className="mt-2 text-slate-600">It may have been deleted.</p>
+        <p className="mt-2 text-chalk-muted">It may have been deleted.</p>
       </section>
     );
   }
 
   if (loadError) {
     return (
-      <div role="alert" className="mt-8 rounded-xl border border-red-200 bg-red-50 p-6 text-red-800">
-        <p className="font-semibold">This lesson couldn’t be loaded.</p>
+      <div role="alert" className={cn(alertPanel, "mt-6")}>
+        <p className={alertTitle}>This lesson couldn’t be loaded.</p>
         <p className="mt-1 text-sm">{loadError}</p>
         <button
           type="button"
           onClick={() => void load()}
-          className="mt-4 rounded-lg bg-red-800 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-900"
+          className={retryButton}
         >
           Try again
         </button>
@@ -234,7 +258,7 @@ function LessonEditor({ id }: { id: number }) {
 
   if (!lesson || !questions) {
     return (
-      <p role="status" className="mt-8 rounded-xl bg-white p-6 text-slate-600 shadow-sm">
+      <p role="status" className={cn(statusPanel, "mt-6")}>
         Loading lesson…
       </p>
     );
@@ -242,27 +266,24 @@ function LessonEditor({ id }: { id: number }) {
 
   return (
     <>
-      <header className="mb-8 mt-6 flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-6">
-        <div>
-          <p className="mb-2 text-sm font-bold uppercase tracking-[0.2em] text-emerald-700">
-            Edit lesson
-          </p>
-          <h1 className="text-3xl font-bold tracking-tight">{lesson.title}</h1>
-        </div>
-        <Link
-          href={`/lessons/${lesson.id}`}
-          className="text-sm font-semibold text-emerald-800 hover:text-emerald-950"
-        >
-          View as learner →
+      <header className="mt-6 mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6">
+        <h1 className="text-3xl font-extrabold tracking-[-0.025em] sm:text-4xl">
+          <span className="sr-only">Edit lesson: </span>
+          {lesson.title}
+        </h1>
+        <Link href={`/lessons/${lesson.id}`} className={cn(textLink, "text-sm")}>
+          View as learner
+          <IconExternalLink aria-hidden="true" size={16} />
         </Link>
       </header>
 
-      <section aria-labelledby="details-heading" className={`${cardClass} mb-8`}>
-        <h2 id="details-heading" className="mb-4 text-xl font-bold">
+      <section aria-labelledby="details-heading" className={cn(cardClass, "mb-10")}>
+        <h2 id="details-heading" className="mb-5 text-xl font-bold">
           Details
         </h2>
         {lessonSaved && (
-          <p role="status" className="mb-4 text-sm font-semibold text-emerald-800">
+          <p role="status" className="mb-5 flex items-center gap-1.5 text-sm font-semibold text-turf">
+            <IconCheck aria-hidden="true" size={16} />
             Lesson saved.
           </p>
         )}
@@ -284,7 +305,7 @@ function LessonEditor({ id }: { id: number }) {
           <h2 id="quiz-heading" className="text-xl font-bold">
             Quiz
           </h2>
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-chalk-muted">
             {questions.length === 0
               ? "No quiz — learners complete this lesson with one click."
               : "Learners must score 70% to complete this lesson."}
@@ -292,13 +313,13 @@ function LessonEditor({ id }: { id: number }) {
         </div>
 
         {quizError && (
-          <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+          <p role="alert" className={cn(alertPanel, "mb-4 px-5 py-4 text-sm")}>
             {quizError}
           </p>
         )}
 
         {questions.length > 0 && (
-          <ol className="mb-6 divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <ol className="mb-6 divide-y divide-line overflow-hidden rounded-lg border border-line bg-pitch">
             {questions.map((question, index) => (
               <QuestionItem
                 key={question.id}
@@ -315,7 +336,7 @@ function LessonEditor({ id }: { id: number }) {
         )}
 
         <div className={cardClass}>
-          <h3 className="mb-4 font-bold">Add a question</h3>
+          <h3 className="mb-5 text-lg font-bold">Add a question</h3>
           <QuestionForm submitLabel="Add question" onSubmit={addQuestion} resetOnSuccess />
         </div>
       </section>
@@ -329,20 +350,18 @@ function LessonEditorPage() {
   const isValidId = Number.isInteger(id) && id > 0;
 
   return (
-    <main className="flex-1 bg-[#f5f7f2] px-5 py-12 text-slate-900 sm:px-8 sm:py-16">
+    <main className="flex-1 px-5 pt-6 pb-20 sm:px-8 sm:pt-8">
       <div className="mx-auto max-w-4xl">
-        <Link
-          href="/admin"
-          className="inline-flex items-center gap-2 rounded-lg font-semibold text-emerald-800 hover:text-emerald-950"
-        >
-          <span aria-hidden="true">←</span> All lessons
+        <Link href="/admin" className={textLink}>
+          <IconArrowLeft aria-hidden="true" size={18} />
+          All lessons
         </Link>
         {isValidId ? (
           <LessonEditor key={id} id={id} />
         ) : (
-          <section role="alert" className={`${cardClass} mt-8`}>
+          <section role="alert" className={cn(cardClass, "mt-6")}>
             <h1 className="text-2xl font-bold">Invalid lesson</h1>
-            <p className="mt-2 text-slate-600">The lesson ID must be a positive integer.</p>
+            <p className="mt-2 text-chalk-muted">The lesson ID must be a positive integer.</p>
           </section>
         )}
       </div>
@@ -354,8 +373,8 @@ export default function AdminLessonPage() {
   return (
     <Suspense
       fallback={
-        <main className="flex-1 bg-[#f5f7f2] px-5 py-12 sm:px-8 sm:py-16">
-          <p role="status" className="mx-auto max-w-4xl rounded-xl bg-white p-6 text-slate-600 shadow-sm">
+        <main className="flex-1 px-5 pt-6 sm:px-8 sm:pt-8">
+          <p role="status" className={cn(statusPanel, "mx-auto max-w-4xl")}>
             Loading…
           </p>
         </main>

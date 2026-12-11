@@ -1,19 +1,41 @@
 "use client";
 
 import { SignInButton, useAuth } from "@clerk/nextjs";
+import { IconArrowLeft, IconCircleCheckFilled } from "@tabler/icons-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { StatefulButton } from "@/components/ui/stateful-button";
+import { TracingBeam } from "@/components/ui/tracing-beam";
+import {
+  alertPanel,
+  alertTitle,
+  panel,
+  primaryButton,
+  retryButton,
+  secondaryButton,
+  statusPanel,
+  textLink,
+  xpChip,
+} from "@/components/ui/classes";
 import { API_URL, type Lesson } from "@/types/lesson";
 import type { LessonCompletionResponse } from "@/types/completion";
 import type { UserProgress } from "@/types/progress";
+import { cn } from "@/lib/utils";
 
 type GetToken = ReturnType<typeof useAuth>["getToken"];
 
-function LessonCompletion({ id, getToken }: { id: number; getToken: GetToken }) {
+function LessonCompletion({
+  id,
+  xpReward,
+  getToken,
+}: {
+  id: number;
+  xpReward: number;
+  getToken: GetToken;
+}) {
   const [completed, setCompleted] = useState(false);
   const [checkingProgress, setCheckingProgress] = useState(true);
-  const [completing, setCompleting] = useState(false);
   const [progressError, setProgressError] = useState<string | null>(null);
   const [completionError, setCompletionError] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
@@ -66,8 +88,7 @@ function LessonCompletion({ id, getToken }: { id: number; getToken: GetToken }) 
     return () => controller.abort();
   }, [getToken, id, retryCount]);
 
-  async function completeLesson() {
-    setCompleting(true);
+  async function completeLesson(): Promise<boolean> {
     setCompletionError(null);
 
     try {
@@ -93,21 +114,20 @@ function LessonCompletion({ id, getToken }: { id: number; getToken: GetToken }) 
         throw new Error("The lesson completion was not confirmed.");
       }
 
-      setCompleted(true);
+      return true;
     } catch (error) {
       setCompletionError(
         error instanceof Error
           ? error.message
           : "Something went wrong while completing this lesson.",
       );
-    } finally {
-      setCompleting(false);
+      return false;
     }
   }
 
   if (checkingProgress) {
     return (
-      <p role="status" className="mt-6 text-sm text-slate-600">
+      <p role="status" className="mt-6 text-chalk-muted">
         Checking your progress…
       </p>
     );
@@ -115,12 +135,13 @@ function LessonCompletion({ id, getToken }: { id: number; getToken: GetToken }) 
 
   if (progressError) {
     return (
-      <div role="alert" className="mt-6 text-sm text-red-800">
-        <p>Could not check whether you completed this lesson. {progressError}</p>
+      <div role="alert" className={cn(alertPanel, "mt-6 p-5")}>
+        <p className={alertTitle}>Could not check whether you completed this lesson.</p>
+        <p className="mt-1 text-sm">{progressError}</p>
         <button
           type="button"
           onClick={() => setRetryCount((count) => count + 1)}
-          className="mt-3 rounded-lg border border-red-300 px-4 py-2 font-semibold transition hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-800"
+          className={retryButton}
         >
           Retry
         </button>
@@ -130,27 +151,34 @@ function LessonCompletion({ id, getToken }: { id: number; getToken: GetToken }) 
 
   if (completed) {
     return (
-      <p role="status" className="mt-6 font-semibold text-emerald-800">
-        Completed ✅
-      </p>
+      <div role="status" className="mt-6">
+        <p className="flex items-center gap-2 text-lg font-bold text-turf">
+          <IconCircleCheckFilled aria-hidden="true" size={24} />
+          Completed
+        </p>
+        <p className="mt-1 text-chalk-muted">{xpReward} XP is on your scoreboard.</p>
+        <Link href="/" className={cn(secondaryButton, "mt-5")}>
+          Back to lessons
+        </Link>
+      </div>
     );
   }
 
   return (
     <div className="mt-6">
       {completionError && (
-        <p role="alert" className="mb-3 text-sm text-red-800">
+        <p role="alert" className="mb-4 rounded-md border border-foul/35 bg-foul/10 px-4 py-3 text-sm text-foul-soft">
           {completionError}
         </p>
       )}
-      <button
-        type="button"
-        onClick={() => void completeLesson()}
-        disabled={completing}
-        className="rounded-lg bg-emerald-700 px-5 py-3 font-semibold text-white transition hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
+      <StatefulButton
+        onAction={completeLesson}
+        onSuccess={() => setCompleted(true)}
+        busyLabel="Completing…"
+        successLabel="Completed"
       >
-        {completing ? "Completing..." : "Complete Lesson"}
-      </button>
+        Complete lesson
+      </StatefulButton>
     </div>
   );
 }
@@ -212,42 +240,31 @@ function LessonContent() {
   }, [id, isValidId, retryCount]);
 
   return (
-    <main className="flex-1 bg-[#f5f7f2] px-5 py-12 text-slate-900 sm:px-8 sm:py-16">
-      <article className="mx-auto max-w-3xl">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 rounded-lg font-semibold text-emerald-800 hover:text-emerald-950 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-800"
-        >
-          <span aria-hidden="true">←</span> All lessons
+    <main className="flex-1 px-5 pt-6 pb-24 sm:px-8 sm:pt-8">
+      <div className="mx-auto max-w-3xl">
+        <Link href="/" className={textLink}>
+          <IconArrowLeft aria-hidden="true" size={18} />
+          All lessons
         </Link>
 
         {!isValidId && (
-          <section
-            role="alert"
-            className="mt-8 rounded-2xl border border-amber-200 bg-white p-8 shadow-sm"
-          >
+          <section role="alert" className={cn(panel, "mt-6 p-8")}>
             <h1 className="text-2xl font-bold">Invalid lesson</h1>
-            <p className="mt-2 leading-7 text-slate-600">
+            <p className="mt-2 leading-7 text-chalk-muted">
               The lesson ID must be a positive integer.
             </p>
           </section>
         )}
 
         {isValidId && loading && (
-          <p
-            role="status"
-            className="mt-8 rounded-2xl bg-white p-8 text-slate-600 shadow-sm"
-          >
+          <p role="status" className={cn(statusPanel, "mt-6 p-8")}>
             Loading lesson…
           </p>
         )}
 
         {isValidId && error && (
-          <section
-            role="alert"
-            className="mt-8 rounded-2xl border border-red-200 bg-red-50 p-8 text-red-800"
-          >
-            <h1 className="text-2xl font-bold">Lesson unavailable</h1>
+          <section role="alert" className={cn(alertPanel, "mt-6 p-8")}>
+            <h1 className="text-2xl font-bold text-foul">Lesson unavailable</h1>
             <p className="mt-2">{error}</p>
             <p className="mt-2 text-sm">
               Make sure the learning API is running, then try again.
@@ -255,7 +272,7 @@ function LessonContent() {
             <button
               type="button"
               onClick={() => setRetryCount((count) => count + 1)}
-              className="mt-5 rounded-lg bg-red-800 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-800"
+              className={retryButton}
             >
               Try again
             </button>
@@ -263,47 +280,70 @@ function LessonContent() {
         )}
 
         {isValidId && !loading && !error && lesson && (
-          <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-7 shadow-sm sm:p-10">
-            <p className="text-sm font-bold uppercase tracking-[0.2em] text-emerald-700">
-              Soccer lesson
-            </p>
-            <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
-              {lesson.title}
-            </h1>
-            {lesson.description && (
-              <p className="mt-4 text-lg leading-8 text-slate-600">
-                {lesson.description}
-              </p>
-            )}
-            <div className="my-8 h-px bg-slate-200" />
-            <div className="whitespace-pre-wrap leading-8 text-slate-800">
-              {lesson.content}
-            </div>
-            <p className="mt-8 inline-flex rounded-full bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-800">
-              Reward: {lesson.xp_reward} XP
-            </p>
-            {isLoaded && isSignedIn && (
-              <LessonCompletion
-                key={`${userId}-${id}`}
-                id={id}
-                getToken={getToken}
-              />
-            )}
-            {isLoaded && !isSignedIn && (
-              <div className="mt-6">
-                <SignInButton>
-                  <button
-                    type="button"
-                    className="rounded-lg border border-emerald-700 px-5 py-3 font-semibold text-emerald-800 transition hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
-                  >
-                    Sign in to complete this lesson
-                  </button>
-                </SignInButton>
+          <article className="mt-6">
+            <header className="turf-panel relative overflow-hidden rounded-lg border border-line px-6 py-9 sm:px-10 sm:py-12">
+              {/* Chalk penalty box and arc along the top edge. */}
+              <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 hidden justify-end pr-10 sm:flex">
+                <div className="relative h-16 w-40 border-2 border-t-0 border-chalk/30">
+                  <div className="absolute -bottom-[1.6rem] left-1/2 h-6 w-16 -translate-x-1/2 rounded-b-full border-2 border-t-0 border-chalk/30" />
+                </div>
               </div>
-            )}
-          </section>
+              <h1 className="relative max-w-[32rem] text-4xl leading-[1.02] font-extrabold tracking-[-0.03em] text-balance sm:text-5xl">
+                {lesson.title}
+              </h1>
+              {lesson.description && (
+                <p className="relative mt-4 max-w-[36rem] text-lg leading-8 text-[#c3d1c8]">
+                  {lesson.description}
+                </p>
+              )}
+              <p className="relative mt-6">
+                <span className={xpChip}>{lesson.xp_reward} XP</span>
+              </p>
+            </header>
+
+            <TracingBeam className="mt-10">
+              <div className="max-w-[68ch] text-[1.0625rem] leading-8 whitespace-pre-wrap text-chalk/90">
+                {lesson.content}
+              </div>
+            </TracingBeam>
+
+            <section
+              aria-labelledby="finish-heading"
+              className={cn(panel, "mt-14 bg-night/70 p-6 sm:p-8")}
+            >
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <h2 id="finish-heading" className="text-2xl font-extrabold tracking-[-0.02em]">
+                  Finish this lesson
+                </h2>
+                <p className="font-score text-5xl leading-none font-black text-flood tabular-nums">
+                  +{lesson.xp_reward}
+                  <span className="ml-1.5 text-2xl text-chalk-muted">XP</span>
+                </p>
+              </div>
+              {isLoaded && isSignedIn && (
+                <LessonCompletion
+                  key={`${userId}-${id}`}
+                  id={id}
+                  xpReward={lesson.xp_reward}
+                  getToken={getToken}
+                />
+              )}
+              {isLoaded && !isSignedIn && (
+                <div className="mt-6">
+                  <p className="mb-4 text-chalk-muted">
+                    Sign in to complete this lesson and add its XP to your scoreboard.
+                  </p>
+                  <SignInButton>
+                    <button type="button" className={cn(primaryButton, "px-6 py-3 text-base")}>
+                      Sign in to complete this lesson
+                    </button>
+                  </SignInButton>
+                </div>
+              )}
+            </section>
+          </article>
         )}
-      </article>
+      </div>
     </main>
   );
 }
@@ -312,11 +352,8 @@ export default function LessonPage() {
   return (
     <Suspense
       fallback={
-        <main className="flex-1 bg-[#f5f7f2] px-5 py-12 text-slate-900 sm:px-8 sm:py-16">
-          <div
-            role="status"
-            className="mx-auto max-w-3xl rounded-2xl bg-white p-8 text-slate-600 shadow-sm"
-          >
+        <main className="flex-1 px-5 pt-6 sm:px-8 sm:pt-8">
+          <div role="status" className={cn(statusPanel, "mx-auto max-w-3xl p-8")}>
             Loading lesson…
           </div>
         </main>

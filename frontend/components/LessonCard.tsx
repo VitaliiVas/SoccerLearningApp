@@ -1,35 +1,56 @@
-import Link from "next/link";
+import { IconArrowRight, IconCircleCheckFilled } from "@tabler/icons-react";
 import type { Lesson } from "@/types/lesson";
+import { cn } from "@/lib/utils";
 
 interface LessonCardProps {
-    lesson: Lesson;
-    completed?: boolean;
+  lesson: Lesson;
+  completed?: boolean;
+  upNext?: boolean;
 }
 
-function LessonCard({ lesson, completed }: LessonCardProps) {
-    return (
-        <Link
-            href={`/lessons/${lesson.id}`}
-            className="group block h-full rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-800"
-        >
-            <article className="flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition group-hover:-translate-y-1 group-hover:shadow-md">
-                <div className="flex items-start justify-between gap-3">
-                    <h3 className="text-xl font-bold text-slate-900">{lesson.title}</h3>
-                    {completed && (
-                        <span className="shrink-0 text-sm font-semibold text-emerald-700">
-                            ✅ Completed
-                        </span>
-                    )}
-                </div>
-                <p className="mt-3 flex-1 leading-7 text-slate-600">
-                    {lesson.description || "No description yet."}
-                </p>
-                <p className="mt-6 w-fit rounded-full bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-800">
-                    {lesson.xp_reward} XP
-                </p>
-            </article>
-        </Link>
-    );
+/**
+ * One lesson as a zone of the pitch. Completed lessons are marked with chalk
+ * corner-flag arcs in turf green. Rendered inside a link by HoverEffect.
+ */
+export default function LessonCard({ lesson, completed = false, upNext = false }: LessonCardProps) {
+  return (
+    <article
+      className={cn(
+        "relative z-10 flex h-full flex-col rounded-md border bg-pitch p-5 transition-colors",
+        completed ? "corner-arcs border-turf/40" : "border-line group-hover:border-chalk/25",
+      )}
+    >
+      <h3 className="text-xl leading-tight font-bold tracking-[-0.015em] text-chalk">
+        {lesson.title}
+      </h3>
+      <p className="mt-2 flex-1 text-sm leading-6 text-chalk-muted">
+        {lesson.description || "No description yet."}
+      </p>
+      <div className="mt-5 flex items-center justify-between gap-3">
+        <span className="font-score text-xl leading-none font-extrabold tracking-wide text-flood tabular-nums">
+          {lesson.xp_reward} XP
+        </span>
+        {completed ? (
+          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-turf">
+            <IconCircleCheckFilled aria-hidden="true" size={18} />
+            Completed
+          </span>
+        ) : (
+          <span
+            className={cn(
+              "inline-flex items-center gap-1 text-sm font-semibold transition-colors",
+              upNext ? "text-flood" : "text-chalk-muted group-hover:text-chalk",
+            )}
+          >
+            {upNext ? "Up next" : "Start"}
+            <IconArrowRight
+              aria-hidden="true"
+              size={16}
+              className="transition-transform group-hover:translate-x-0.5"
+            />
+          </span>
+        )}
+      </div>
+    </article>
+  );
 }
-
-export default LessonCard;

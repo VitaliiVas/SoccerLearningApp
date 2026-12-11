@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { Input, Textarea } from "@/components/ui/input";
 import { LIMITS, type LessonInput } from "@/types/admin";
-import { inputClass, labelClass, primaryButton, secondaryButton } from "./styles";
+import { hintClass, labelClass, primaryButton, secondaryButton } from "./styles";
 
 interface LessonFormProps {
   initial?: LessonInput;
@@ -65,11 +66,10 @@ export default function LessonForm({
   }
 
   return (
-    <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
+    <form onSubmit={(event) => void handleSubmit(event)} className="space-y-5">
       <label className={labelClass}>
         Title
-        <input
-          className={inputClass}
+        <Input
           value={title}
           onChange={(event) => setTitle(event.target.value)}
           maxLength={LIMITS.title}
@@ -78,8 +78,7 @@ export default function LessonForm({
       </label>
       <label className={labelClass}>
         Description
-        <textarea
-          className={inputClass}
+        <Textarea
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           maxLength={LIMITS.description}
@@ -88,22 +87,22 @@ export default function LessonForm({
       </label>
       <label className={labelClass}>
         Content
-        <textarea
-          className={`${inputClass} font-mono text-sm`}
+        <Textarea
+          className="font-mono text-sm leading-6"
           value={content}
           onChange={(event) => setContent(event.target.value)}
           maxLength={LIMITS.content}
-          rows={8}
+          rows={10}
           required
         />
-        <span className="mt-1 block text-xs font-normal text-slate-500">
+        <span className={hintClass}>
           {content.length} / {LIMITS.content}
         </span>
       </label>
       <label className={`${labelClass} max-w-40`}>
         XP reward
-        <input
-          className={inputClass}
+        <Input
+          className="font-score text-lg font-bold tracking-wide tabular-nums"
           type="number"
           min={0}
           step={1}
@@ -114,12 +113,12 @@ export default function LessonForm({
       </label>
 
       {error && (
-        <p role="alert" className="text-sm text-red-800">
+        <p role="alert" className="rounded-md border border-foul/35 bg-foul/10 px-4 py-3 text-sm text-foul-soft">
           {error}
         </p>
       )}
 
-      <div className="flex gap-3">
+      <div className="flex gap-3 pt-1">
         <button type="submit" disabled={saving} className={primaryButton}>
           {saving ? "Saving…" : submitLabel}
         </button>
