@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 interface NavLinkProps {
@@ -12,11 +12,7 @@ interface NavLinkProps {
   sectionPrefixes?: string[];
 }
 
-export default function NavLink({ href, children, sectionPrefixes = [] }: NavLinkProps) {
-  const pathname = usePathname();
-  const active =
-    pathname === href || sectionPrefixes.some((prefix) => pathname.startsWith(prefix));
-
+function NavLinkView({ href, children, active }: { href: string; children: ReactNode; active: boolean }) {
   return (
     <Link
       href={href}
@@ -34,5 +30,36 @@ export default function NavLink({ href, children, sectionPrefixes = [] }: NavLin
         />
       )}
     </Link>
+  );
+}
+
+function ActiveNavLink({ href, children, sectionPrefixes = [] }: NavLinkProps) {
+  const pathname = usePathname();
+  const active =
+    pathname === href || sectionPrefixes.some((prefix) => pathname.startsWith(prefix));
+
+  return (
+    <NavLinkView href={href} active={active}>
+      {children}
+    </NavLinkView>
+  );
+}
+
+/**
+ * A main-nav link that underlines itself on its own section. With Cache
+ * Components, the pathname is unknown while prerendering dynamic routes such
+ * as /lessons/[lessonId], so the link first renders without the underline.
+ */
+export default function NavLink(props: NavLinkProps) {
+  return (
+    <Suspense
+      fallback={
+        <NavLinkView href={props.href} active={false}>
+          {props.children}
+        </NavLinkView>
+      }
+    >
+      <ActiveNavLink {...props} />
+    </Suspense>
   );
 }
