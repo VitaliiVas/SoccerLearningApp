@@ -1,35 +1,7 @@
-import { Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
-import { Suspense } from "react";
+import AccountControls from "@/components/AccountControls";
 import CurrentUser from "@/components/CurrentUser";
 import NavLink from "@/components/NavLink";
 import Wordmark from "@/components/Wordmark";
-import { primaryButton } from "@/components/ui/classes";
-import { cn } from "@/lib/utils";
-
-function AccountControls() {
-  return (
-    <>
-      <Show when="signed-out">
-        <SignInButton>
-          <button
-            type="button"
-            className="hidden rounded-lg px-3 py-2 text-sm font-semibold text-chalk-muted transition hover:text-chalk sm:inline-flex"
-          >
-            Sign in
-          </button>
-        </SignInButton>
-        <SignUpButton>
-          <button type="button" className={cn(primaryButton, "px-4 py-2")}>
-            Sign up
-          </button>
-        </SignUpButton>
-      </Show>
-      <Show when="signed-in">
-        <UserButton />
-      </Show>
-    </>
-  );
-}
 
 export default function SiteHeader() {
   return (
@@ -40,16 +12,10 @@ export default function SiteHeader() {
           <NavLink href="/" sectionPrefixes={["/lessons"]}>
             Lessons
           </NavLink>
-          <Suspense fallback={null}>
-            <Show when="signed-in">
-              <CurrentUser />
-            </Show>
-          </Suspense>
+          <CurrentUser />
         </nav>
         <div className="ml-auto flex items-center gap-2">
-          <Suspense fallback={<div className="h-9 w-24" />}>
-            <AccountControls />
-          </Suspense>
+          <AccountControls />
         </div>
       </div>
     </header>
